@@ -1,0 +1,103 @@
+@page "/alquileres"
+@using Microsoft.EntityFrameworkCore
+@using InventarioLab.Models
+@inject IDbContextFactory<AppDbContext> DbFactory
+
+<h1 class="h3">Alquileres</h1>
+
+<div class="d-flex gap-2 mb-3">
+    <input class="form-control" placeholder="Buscar estudiante, carnet, estado..." @bind="search" @bind:event="oninput" />
+    <a class="btn btn-primary" href="alquileres/edit/0">
+        <i class="bi bi-plus-lg"></i> Nuevo
+    </a>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Estudiante</th>
+                    <th>Carnet</th>
+                    <th>ID Equipo</th>
+                    <th>Fecha Alquiler</th>
+                    <th>Estado</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in pageItems)
+                {
+                    <tr>
+                        <td>@a.NombreEstudiante</td>
+                        <td><code>@a.CarnetEstudiante</code></td>
+                        <td>@a.EquipoId</td>
+                        <td>@a.FechaAlquiler.ToString("dd/MM/yyyy")</td>
+                        <td>
+                            <span class="badge bg-@(a.Estado?.ToLower() == "en uso" ? "warning" : "success")">
+                                @a.Estado
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-primary" href="alquileres/edit/@a.Id">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="@(async () => await Delete(a.Id))">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @if (!pageItems.Any())
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            No se encontraron alquileres en la base de datos.
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<Pager TotalItems="filtered.Count()" PageSize="pageSize" CurrentPage="page" PageChanged="p => page = p" />
+
+@code {
+    List<Alquiler> all = new();
+    string search = "";
+    int page = 1, pageSize = 8;
+
+    IEnumerable<Alquiler> filtered => string.IsNullOrWhiteSpace(search) ? all
+        : all.Where(a => (a.NombreEstudiante + a.CarnetEstudiante + a.Estado).Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    IEnumerable<Alquiler> pageItems => filtered.Skip((page - 1) * pageSize).Take(pageSize);
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    async Task Load()
+    {
+        try 
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            all = await db.Alquileres
+                .OrderByDescending(a => a.FechaAlquiler)
+                .ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error cargando alquileres: {ex.Message}");
+        }
+    }
+
+    async Task Delete(int id)
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var x = await db.Alquileres.FindAsync(id);
+        if (x is null) return;
+
+        db.Alquileres.Remove(x);
+        await db.SaveChangesAsync();
+        await Load();
+    }
+}

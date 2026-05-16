@@ -1,0 +1,53 @@
+@page "/prestamos/edit/{Id:int}"
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject NavigationManager Nav
+
+<h1 class="h3">@(Id == 0 ? "Nuevo" : "Editar") préstamo</h1>
+<div class="card shadow-sm"><div class="card-body">
+<EditForm Model="model" OnValidSubmit="Save">
+    <DataAnnotationsValidator />
+    <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Equipo *</label>
+            <InputSelect class="form-select" @bind-Value="model.EquipoId">
+                <option value="0">— Seleccionar —</option>
+                @foreach (var e in equipos) { <option value="@e.Id">@e.Marca @e.Modelo - @e.NumeroSerie</option> }
+            </InputSelect>
+        </div>
+        <div class="col-md-6"><label class="form-label">Solicitante *</label><InputText class="form-control" @bind-Value="model.Solicitante" /></div>
+        <div class="col-md-6"><label class="form-label">Curso</label><InputText class="form-control" @bind-Value="model.Curso" /></div>
+        <div class="col-md-3"><label class="form-label">Fecha salida</label><InputDate class="form-control" @bind-Value="model.FechaSalida" /></div>
+        <div class="col-md-3"><label class="form-label">Fecha devolución</label><InputDate class="form-control" @bind-Value="model.FechaDevolucion" /></div>
+        <div class="col-md-3"><label class="form-label">Estado</label>
+            <InputSelect class="form-select" @bind-Value="model.Estado">
+                <option>activo</option><option>devuelto</option>
+            </InputSelect>
+        </div>
+        <div class="col-12"><label class="form-label">Notas</label><InputTextArea class="form-control" rows="3" @bind-Value="model.Notas" /></div>
+    </div>
+    <ValidationSummary class="text-danger mt-2" />
+    <div class="mt-3 d-flex gap-2">
+        <button class="btn btn-primary" type="submit"><i class="bi bi-save me-1"></i>Guardar</button>
+        <a class="btn btn-outline-secondary" href="prestamos">Cancelar</a>
+    </div>
+</EditForm>
+</div></div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    Prestamo model = new();
+    List<Equipo> equipos = new();
+    protected override async Task OnInitializedAsync()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        equipos = await db.Equipos.OrderBy(e => e.Marca).ToListAsync();
+        if (Id != 0) model = await db.Prestamos.FindAsync(Id) ?? new();
+    }
+    async Task Save()
+    {
+        if (model.EquipoId == 0) return;
+        using var db = await DbFactory.CreateDbContextAsync();
+        if (Id == 0) db.Prestamos.Add(model); else db.Prestamos.Update(model);
+        await db.SaveChangesAsync();
+        Nav.NavigateTo("prestamos");
+    }
+}

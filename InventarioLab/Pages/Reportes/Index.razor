@@ -1,0 +1,76 @@
+@page "/reportes"
+@using Microsoft.JSInterop
+@inject ReportService Reports
+@inject IJSRuntime JS
+
+<div class="mb-4">
+    <h1 class="h4 fw-bold text-dark mb-1" style="letter-spacing: -0.5px;">Reportes en PDF</h1>
+    <p class="text-muted small">Visualización y descarga de documentos oficiales del laboratorio en formato PDF.</p>
+</div>
+
+<div class="row g-3">
+    @foreach (var r in items)
+    {
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100 border border-1 border-light" style="border-radius: 12px;">
+                <div class="card-body d-flex flex-column p-4 text-center">
+                    <div class="text-primary mb-3">
+                        <i class="bi bi-file-earmark-pdf-fill" style="font-size: 2.5rem; color: #0d6efd;"></i>
+                    </div>
+                    <h6 class="fw-bold text-dark mb-1">@r.Title</h6>
+                    <p class="text-muted small flex-grow-1 mb-4">@r.Desc</p>
+                    <button class="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-2 py-2 border-0 shadow-sm" 
+                            @onclick="() => Download(r)" style="border-radius: 8px; background-color: #0d6efd; font-weight: 500;">
+                        <i class="bi bi-download"></i> Descargar PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    // Definición de la estructura del reporte
+    record Report(string Key, string Title, string Desc, Func<byte[]> Build);
+    
+    List<Report> items = new();
+
+    protected override void OnInitialized()
+    {
+        // Inicialización de los 5 reportes disponibles en el sistema con tu lógica dinámica
+        items = new()
+        {
+            new("inv", "Inventario por laboratorio", "Equipos agrupados por laboratorio.", () => Reports.InventarioPorLab()),
+            new("prest", "Préstamos activos", "Préstamos pendientes de devolución.", () => Reports.PrestamosActivos()),
+            new("mant", "Histórico de mantenimientos", "Listado de todos los mantenimientos realizados.", () => Reports.HistorialMantenimientos()),
+            new("perif", "Inventario de periféricos", "Listado de componentes y hardware secundario.", () => Reports.InventarioPerifericos()),
+            new("soft", "Software por equipo", "Sistemas operativos y licencias instaladas.", () => Reports.DistribucionSoftware())
+        };
+    }
+
+    async Task Download(Report r)
+    {
+        try
+        {
+            // Generar los bytes del PDF usando el servicio estructurado
+            var bytes = r.Build();
+            var b64 = Convert.ToBase64String(bytes);
+
+            // Invocación de JavaScript para forzar la descarga nativa en el navegador
+            await JS.InvokeVoidAsync("eval", $@"
+                (function(){{
+                    var a = document.createElement('a');
+                    a.href = 'data:application/pdf;base64,{b64}';
+                    a.download = '{r.Key}-{DateTime.Now:yyyyMMdd}.pdf';
+                    document.body.appendChild(a); 
+                    a.click(); 
+                    a.remove();
+                }})();
+            ");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al descargar el reporte: {ex.Message}");
+        }
+    }
+}

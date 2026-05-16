@@ -1,0 +1,60 @@
+@page "/configuracion/edit/{Id:int}"
+@using Microsoft.EntityFrameworkCore
+@using InventarioLab.Models
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject NavigationManager Nav
+
+<h1 class="h3">@(Id == 0 ? "Nueva" : "Editar") configuración</h1>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <EditForm Model="model" OnValidSubmit="Save">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Nombre de la Institución *</label>
+                    <InputText class="form-control" @bind-Value="model.NombreInstitucion" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Dirección</label>
+                    <InputText class="form-control" @bind-Value="model.Direccion" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Teléfono</label>
+                    <InputText class="form-control" @bind-Value="model.Telefono" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Email Oficial</label>
+                    <InputText class="form-control" @bind-Value="model.Email" />
+                </div>
+            </div>
+            <ValidationSummary class="text-danger mt-2" />
+            <div class="mt-3 d-flex gap-2">
+                <button class="btn btn-primary" type="submit"><i class="bi bi-save me-1"></i>Guardar</button>
+                <a class="btn btn-outline-secondary" href="configuracion">Cancelar</a>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    Configuracion model = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id != 0)
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            model = await db.Configuraciones.FindAsync(Id) ?? new();
+        }
+    }
+
+    async Task Save()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        if (Id == 0) db.Configuraciones.Add(model); else db.Configuraciones.Update(model);
+        await db.SaveChangesAsync();
+        Nav.NavigateTo("configuracion");
+    }
+}

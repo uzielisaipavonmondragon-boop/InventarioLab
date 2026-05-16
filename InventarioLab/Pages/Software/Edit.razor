@@ -1,0 +1,88 @@
+@page "/software/edit/{Id:int}"
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject NavigationManager Nav
+
+<h1 class="h3">@(Id == 0 ? "Nuevo" : "Editar") software</h1>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <EditForm Model="model" OnValidSubmit="Save">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Nombre *</label>
+                    <InputText class="form-control" @bind-Value="model.Nombre" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Versión</label>
+                    <InputText class="form-control" @bind-Value="model.Version" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Licencia</label>
+                    <InputSelect class="form-select" @bind-Value="model.Licencia">
+                        <option value="libre">libre</option>
+                        <option value="educativa">educativa</option>
+                        <option value="comercial">comercial</option>
+                        <option value="trial">trial</option>
+                    </InputSelect>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Clave de licencia</label>
+                    <InputText class="form-control" @bind-Value="model.ClaveLicencia" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Cantidad licencias</label>
+                    <InputNumber class="form-control" @bind-Value="model.CantidadLicencias" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Vencimiento</label>
+                    <InputDate class="form-control" @bind-Value="model.FechaVencimiento" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Notas</label>
+                    <InputTextArea class="form-control" rows="3" @bind-Value="model.Notas" />
+                </div>
+            </div>
+
+            <div class="mt-3 d-flex gap-2">
+                <button class="btn btn-primary" type="submit">
+                    <i class="bi bi-save me-1"></i> Guardar datos
+                </button>
+                @* Cambié el <a> por un botón con función para evitar bloqueos *@
+                <button type="button" class="btn btn-outline-secondary" @onclick="Volver">Cancelar</button>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    InventarioLab.Models.Software model = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id != 0) 
+        { 
+            using var db = await DbFactory.CreateDbContextAsync(); 
+            model = await db.Softwares.FindAsync(Id) ?? new(); 
+        }
+    }
+
+    async Task Save()
+    {
+        try {
+            using var db = await DbFactory.CreateDbContextAsync();
+            if (Id == 0) {
+                db.Softwares.Add(model);
+            } else {
+                db.Softwares.Update(model);
+            }
+            await db.SaveChangesAsync(); // Persistencia real en SQL
+            Nav.NavigateTo("software");
+        } catch (Exception ex) {
+            Console.WriteLine($"Error al guardar: {ex.Message}");
+        }
+    }
+
+    void Volver() => Nav.NavigateTo("software");
+}

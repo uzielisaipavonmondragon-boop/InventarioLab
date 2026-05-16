@@ -1,0 +1,10 @@
+@page "/Error"
+@using Microsoft.AspNetCore.Mvc.RazorPages
+@model ErrorModel
+@{ Layout = null; }
+<!DOCTYPE html>
+<html><head><title>Error</title></head><body><h1>Ocurrió un error</h1></body></html>
+
+@functions {
+    public class ErrorModel : PageModel { public void OnGet() { } }
+}

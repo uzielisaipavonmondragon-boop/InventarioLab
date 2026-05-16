@@ -1,0 +1,92 @@
+@page "/software"
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<AppDbContext> DbFactory
+
+<h1 class="h3">Software</h1>
+
+<div class="d-flex gap-2 mb-3">
+    <input class="form-control" placeholder="Buscar..." @bind="search" @bind:event="oninput" />
+    <a class="btn btn-primary" href="software/edit/0"><i class="bi bi-plus-lg"></i> Nuevo</a>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Versión</th>
+                    <th>Licencia</th>
+                    <th>Cant.</th>
+                    <th>Vence</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in pageItems)
+                {
+                    <tr>
+                        <td class="fw-semibold">@s.Nombre</td>
+                        <td>@(s.Version ?? "---")</td>
+                        <td><span class="badge bg-info text-dark">@s.Licencia</span></td>
+                        <td>@(s.CantidadLicencias?.ToString() ?? "0")</td>
+                        <td>@s.FechaVencimiento?.ToString("yyyy-MM-dd")</td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-primary" href="software/edit/@s.Id">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="@(async () => await Delete(s.Id))">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @if (!pageItems.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">Sin resultados o cargando...</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<Pager TotalItems="filtered.Count()" PageSize="pageSize" CurrentPage="page" PageChanged="p => page = p" />
+
+@code {
+    List<InventarioLab.Models.Software> all = new();
+    string search = "";
+    int page = 1, pageSize = 8;
+
+    IEnumerable<InventarioLab.Models.Software> filtered => string.IsNullOrWhiteSpace(search) ? all
+        : all.Where(s => (s.Nombre + (s.Version ?? "") + (s.Licencia ?? "")).Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    IEnumerable<InventarioLab.Models.Software> pageItems => filtered.Skip((page - 1) * pageSize).Take(pageSize);
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    async Task Load()
+    {
+        try {
+            using var db = await DbFactory.CreateDbContextAsync();
+            all = await db.Softwares.OrderBy(s => s.Nombre).ToListAsync();
+        } catch (Exception ex) {
+            Console.WriteLine($"Error SQL: {ex.Message}");
+            // Esto evita que el menú se pegue si la tabla no carga
+        }
+    }
+
+    async Task Delete(int id)
+    {
+        try {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var x = await db.Softwares.FindAsync(id);
+            if (x != null) {
+                db.Softwares.Remove(x);
+                await db.SaveChangesAsync();
+                await Load();
+            }
+        } catch (Exception ex) {
+            Console.WriteLine($"Error al borrar: {ex.Message}");
+        }
+    }
+}

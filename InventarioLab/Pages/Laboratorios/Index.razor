@@ -1,0 +1,99 @@
+@page "/laboratorios"
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject NavigationManager Nav
+
+<h1 class="h3">Laboratorios</h1>
+
+<div class="d-flex gap-2 mb-3">
+    <input class="form-control" placeholder="Buscar nombre, área, responsable..." @bind="search" @bind:event="oninput" />
+    <a class="btn btn-primary" href="laboratorios/edit/0"><i class="bi bi-plus-lg"></i> Nuevo</a>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Nombre</th>
+                    <th>Área</th>
+                    <th>Ubicación</th>
+                    <th>Responsable</th>
+                    <th>Capacidad</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var l in pageItems)
+                {
+                    <tr>
+                        <td class="fw-semibold">@l.Nombre</td>
+                        <td>@(l.Area ?? "N/A")</td>
+                        <td>@(l.Ubicacion ?? "N/A")</td>
+                        <td>@(l.Responsable ?? "N/A")</td>
+                        <td><span class="badge bg-secondary">@l.Capacidad</span></td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-primary" href="laboratorios/edit/@l.Id">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="@(async () => await Delete(l.Id))">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @if (!pageItems.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">Sin resultados</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<Pager TotalItems="filtered.Count()" PageSize="pageSize" CurrentPage="page" PageChanged="p => page = p" />
+
+@code {
+    List<InventarioLab.Models.Laboratorio> all = new();
+    string search = "";
+    int page = 1, pageSize = 8;
+
+    IEnumerable<InventarioLab.Models.Laboratorio> filtered => string.IsNullOrWhiteSpace(search) ? all
+        : all.Where(l => (l.Nombre + (l.Area ?? "") + (l.Ubicacion ?? "") + (l.Responsable ?? "")).Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    IEnumerable<InventarioLab.Models.Laboratorio> pageItems => filtered.Skip((page - 1) * pageSize).Take(pageSize);
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    async Task Load()
+    {
+        try 
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            all = await db.Laboratorios.OrderBy(l => l.Nombre).ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error SQL: {ex.Message}");
+            all = new(); // Evita que el sistema falle si no hay conexión
+        }
+    }
+
+    async Task Delete(int id)
+    {
+        try 
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            var x = await db.Laboratorios.FindAsync(id);
+            if (x is null) return;
+
+            db.Laboratorios.Remove(x);
+            await db.SaveChangesAsync();
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al borrar: {ex.Message}");
+        }
+    }
+}

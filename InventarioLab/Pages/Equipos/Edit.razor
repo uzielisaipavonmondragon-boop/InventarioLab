@@ -1,0 +1,64 @@
+@page "/equipos/edit/{Id:int}"
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject NavigationManager Nav
+
+<h1 class="h3">@(Id == 0 ? "Nuevo" : "Editar") equipo</h1>
+
+<div class="card shadow-sm"><div class="card-body">
+<EditForm Model="model" OnValidSubmit="Save">
+    <DataAnnotationsValidator />
+    <div class="row g-3">
+        <div class="col-md-3"><label class="form-label">Tipo *</label>
+            <InputSelect class="form-select" @bind-Value="model.Tipo">
+                @foreach (var t in new[] { "PC", "Laptop", "Servidor", "Impresora", "Proyector", "Otro" }) { <option>@t</option> }
+            </InputSelect>
+        </div>
+        <div class="col-md-3"><label class="form-label">Marca</label><InputText class="form-control" @bind-Value="model.Marca" /></div>
+        <div class="col-md-3"><label class="form-label">Modelo</label><InputText class="form-control" @bind-Value="model.Modelo" /></div>
+        <div class="col-md-3"><label class="form-label">N° Serie *</label><InputText class="form-control" @bind-Value="model.NumeroSerie" /></div>
+        <div class="col-md-3"><label class="form-label">Etiqueta interna</label><InputText class="form-control" @bind-Value="model.EtiquetaInterna" /></div>
+        <div class="col-md-3"><label class="form-label">Estado</label>
+            <InputSelect class="form-select" @bind-Value="model.Estado">
+                @foreach (var s in new[] { "operativo", "mantenimiento", "dañado", "baja" }) { <option>@s</option> }
+            </InputSelect>
+        </div>
+        <div class="col-md-3"><label class="form-label">Laboratorio</label>
+            <InputSelect class="form-select" @bind-Value="model.LaboratorioId">
+                <option value="">— Ninguno —</option>
+                @foreach (var l in labs) { <option value="@l.Id">@l.Nombre</option> }
+            </InputSelect>
+        </div>
+        <div class="col-md-3"><label class="form-label">Adquisición</label><InputDate class="form-control" @bind-Value="model.FechaAdquisicion" /></div>
+        <div class="col-md-3"><label class="form-label">Proveedor</label><InputText class="form-control" @bind-Value="model.Proveedor" /></div>
+        <div class="col-md-3"><label class="form-label">Garantía hasta</label><InputDate class="form-control" @bind-Value="model.GarantiaHasta" /></div>
+        <div class="col-md-3"><label class="form-label">CPU</label><InputText class="form-control" @bind-Value="model.Cpu" /></div>
+        <div class="col-md-3"><label class="form-label">RAM</label><InputText class="form-control" @bind-Value="model.Ram" /></div>
+        <div class="col-md-3"><label class="form-label">Almacenamiento</label><InputText class="form-control" @bind-Value="model.Almacenamiento" /></div>
+        <div class="col-md-3"><label class="form-label">Sistema Operativo</label><InputText class="form-control" @bind-Value="model.SistemaOperativo" /></div>
+    </div>
+    <ValidationSummary class="text-danger mt-2" />
+    <div class="mt-3 d-flex gap-2">
+        <button class="btn btn-primary" type="submit"><i class="bi bi-save me-1"></i>Guardar</button>
+        <a class="btn btn-outline-secondary" href="equipos">Cancelar</a>
+    </div>
+</EditForm>
+</div></div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    Equipo model = new();
+    List<Laboratorio> labs = new();
+    protected override async Task OnInitializedAsync()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        labs = await db.Laboratorios.OrderBy(l => l.Nombre).ToListAsync();
+        if (Id != 0) model = await db.Equipos.FindAsync(Id) ?? new();
+    }
+    async Task Save()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        if (Id == 0) db.Equipos.Add(model); else db.Equipos.Update(model);
+        await db.SaveChangesAsync();
+        Nav.NavigateTo("equipos");
+    }
+}

@@ -1,0 +1,92 @@
+@page "/laboratorios/edit/{Id:int}"
+@using Microsoft.EntityFrameworkCore
+@using InventarioLab.Models
+@using Microsoft.JSInterop
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<h1 class="h3 mb-4">@(Id == 0 ? "Nuevo" : "Editar") laboratorio</h1>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <EditForm Model="model" OnSubmit="@(context => Save(context))">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger mb-3" />
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Nombre *</label>
+                    <InputText class="form-control" @bind-Value="model.Nombre" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Área</label>
+                    <InputText class="form-control" @bind-Value="model.Area" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Ubicación</label>
+                    <InputText class="form-control" @bind-Value="model.Ubicacion" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Responsable</label>
+                    <InputText class="form-control" @bind-Value="model.Responsable" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Capacidad</label>
+                    <InputNumber class="form-control" @bind-Value="model.Capacidad" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Notas</label>
+                    <InputTextArea class="form-control" @bind-Value="model.Notas" rows="3" />
+                </div>
+            </div>
+            
+            <div class="mt-4 d-flex gap-2">
+                @* Botón corregido con el texto solo en "Guardar" *@
+                <button class="btn btn-primary" type="submit">
+                    <i class="bi bi-save me-1"></i> Guardar
+                </button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="Volver">
+                    Cancelar
+                </button>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    Laboratorio model = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id != 0) 
+        { 
+            using var db = await DbFactory.CreateDbContextAsync(); 
+            model = await db.Laboratorios.FindAsync(Id) ?? new Laboratorio(); 
+        }
+    }
+
+    async Task Save(EditContext editContext)
+    {
+        if (!editContext.Validate()) return;
+
+        try 
+        {
+            using var db = await DbFactory.CreateDbContextAsync();
+            
+            if (Id == 0) db.Laboratorios.Add(model);
+            else db.Laboratorios.Update(model);
+            
+            await db.SaveChangesAsync();
+            Nav.NavigateTo("laboratorios");
+        }
+        catch (Exception ex)
+        {
+            var msg = ex.GetBaseException().Message;
+            await JS.InvokeVoidAsync("alert", "Error de SQL: " + msg);
+        }
+    }
+
+    void Volver() => Nav.NavigateTo("laboratorios");
+}

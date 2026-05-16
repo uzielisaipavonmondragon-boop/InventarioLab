@@ -1,0 +1,84 @@
+@page "/perifericos"
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<AppDbContext> DbFactory
+
+<h1 class="h3">Periféricos</h1>
+
+<div class="d-flex gap-2 mb-3">
+    <input class="form-control" placeholder="Buscar..." @bind="search" @bind:event="oninput" />
+    <a class="btn btn-primary" href="perifericos/edit/0"><i class="bi bi-plus-lg"></i> Nuevo</a>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Tipo</th>
+                    <th>Marca/Modelo</th>
+                    <th>Serie</th>
+                    <th>Cant.</th>
+                    <th>Estado</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in pageItems)
+                {
+                    <tr>
+                        <td class="text-capitalize">@r.Tipo</td>
+                        <td>@r.Marca @r.Modelo</td>
+                        <td><code>@r.NumeroSerie</code></td>
+                        <td>@r.Cantidad</td>
+                        <td>@r.Estado</td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-primary" href="perifericos/edit/@r.Id">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            @* Se corrige la llamada al método Delete para evitar el error CS1503 *@
+                            <button class="btn btn-sm btn-outline-danger" @onclick="@(async () => await Delete(r.Id))">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @if (!pageItems.Any())
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">Sin resultados</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<Pager TotalItems="filtered.Count()" PageSize="pageSize" CurrentPage="page" PageChanged="p => page = p" />
+
+@code {
+    List<Periferico> all = new();
+    string search = "";
+    int page = 1, pageSize = 8;
+
+    IEnumerable<Periferico> filtered => string.IsNullOrWhiteSpace(search) ? all
+        : all.Where(r => (r.Tipo + r.Marca + r.Modelo + r.NumeroSerie).Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    IEnumerable<Periferico> pageItems => filtered.Skip((page - 1) * pageSize).Take(pageSize);
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    async Task Load()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        all = await db.Perifericos.OrderBy(r => r.Tipo).ToListAsync();
+    }
+
+    async Task Delete(int id)
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var x = await db.Perifericos.FindAsync(id);
+        if (x is null) return;
+
+        db.Perifericos.Remove(x);
+        await db.SaveChangesAsync();
+        await Load();
+    }
+}

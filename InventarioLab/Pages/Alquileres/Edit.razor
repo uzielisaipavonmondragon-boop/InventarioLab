@@ -1,0 +1,82 @@
+@page "/alquileres/edit/{Id:int}"
+@using Microsoft.EntityFrameworkCore
+@using InventarioLab.Models
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject NavigationManager Nav
+
+<h1 class="h3">@(Id == 0 ? "Nuevo" : "Editar") alquiler</h1>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <EditForm Model="model" OnValidSubmit="Save">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Nombre del Estudiante *</label>
+                    <InputText class="form-control" @bind-Value="model.NombreEstudiante" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Carnet Estudiante *</label>
+                    <InputText class="form-control" @bind-Value="model.CarnetEstudiante" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Equipo *</label>
+                    <InputSelect class="form-select" @bind-Value="model.EquipoId">
+                        <option value="">— Seleccione un equipo —</option>
+                        @foreach (var eq in equipos)
+                        {
+                            <option value="@eq.Id">@eq.Tipo - @eq.Marca @eq.Modelo (@eq.NumeroSerie)</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Fecha de Alquiler *</label>
+                    <InputDate class="form-control" @bind-Value="model.FechaAlquiler" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Fecha Entrega Prevista</label>
+                    <InputDate class="form-control" @bind-Value="model.FechaEntregaPrevista" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Estado</label>
+                    <InputSelect class="form-select" @bind-Value="model.Estado">
+                        @foreach (var est in new[] { "en uso", "devuelto", "retrasado" })
+                        {
+                            <option>@est</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Notas</label>
+                    <InputText class="form-control" @bind-Value="model.Notas" />
+                </div>
+            </div>
+            <ValidationSummary class="text-danger mt-2" />
+            <div class="mt-3 d-flex gap-2">
+                <button class="btn btn-primary" type="submit"><i class="bi bi-save me-1"></i>Guardar</button>
+                <a class="btn btn-outline-secondary" href="alquileres">Cancelar</a>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    Alquiler model = new() { FechaAlquiler = DateTime.Now, Estado = "en uso" };
+    List<Equipo> equipos = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        equipos = await db.Equipos.OrderBy(e => e.Marca).ToListAsync();
+        if (Id != 0) model = await db.Alquileres.FindAsync(Id) ?? new();
+    }
+
+    async Task Save()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        if (Id == 0) db.Alquileres.Add(model); else db.Alquileres.Update(model);
+        await db.SaveChangesAsync();
+        Nav.NavigateTo("alquileres");
+    }
+}

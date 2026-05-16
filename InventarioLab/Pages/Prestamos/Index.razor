@@ -1,0 +1,109 @@
+@page "/prestamos"
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<AppDbContext> DbFactory
+
+<h1 class="h3">Préstamos</h1>
+
+<div class="d-flex gap-2 mb-3">
+    <input class="form-control" placeholder="Buscar solicitante, curso, equipo..." @bind="search" @bind:event="oninput" />
+    <select class="form-select" style="max-width:200px" @bind="estado">
+        <option value="">Todos</option>
+        <option value="activo">Activos</option>
+        <option value="devuelto">Devueltos</option>
+    </select>
+    <a class="btn btn-primary" href="prestamos/edit/0"><i class="bi bi-plus-lg"></i> Nuevo</a>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Equipo</th>
+                    <th>Solicitante</th>
+                    <th>Curso</th>
+                    <th>Salida</th>
+                    <th>Devolución</th>
+                    <th>Estado</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in pageItems)
+                {
+                    <tr>
+                        <td>@r.Equipo?.Marca @r.Equipo?.Modelo (<code>@r.Equipo?.NumeroSerie</code>)</td>
+                        <td>@r.Solicitante</td>
+                        <td>@r.Curso</td>
+                        <td>@r.FechaSalida.ToString("yyyy-MM-dd")</td>
+                        <td>@r.FechaDevolucion?.ToString("yyyy-MM-dd")</td>
+                        <td><span class="badge bg-@(r.Estado?.ToLower() == "activo" ? "warning" : "success")">@r.Estado</span></td>
+                        <td class="text-end">
+                            @if (r.Estado?.ToLower() == "activo")
+                            {
+                                @* Corrección del botón Devolver *@
+                                <button class="btn btn-sm btn-success" @onclick="@(async () => await Devolver(r.Id))">
+                                    <i class="bi bi-check2"></i> Devolver
+                                </button>
+                            }
+                            <a class="btn btn-sm btn-outline-primary" href="prestamos/edit/@r.Id">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            @* Corrección del botón Eliminar *@
+                            <button class="btn btn-sm btn-outline-danger" @onclick="@(async () => await Delete(r.Id))">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @if (!pageItems.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Sin resultados</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<Pager TotalItems="filtered.Count()" PageSize="pageSize" CurrentPage="page" PageChanged="p => page = p" />
+
+@code {
+    List<Prestamo> all = new();
+    string search = "", estado = "";
+    int page = 1, pageSize = 8;
+
+    IEnumerable<Prestamo> filtered => all
+        .Where(r => string.IsNullOrEmpty(estado) || r.Estado == estado)
+        .Where(r => string.IsNullOrWhiteSpace(search) || (r.Solicitante + r.Curso + r.Equipo?.Marca + r.Equipo?.NumeroSerie).Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    IEnumerable<Prestamo> pageItems => filtered.Skip((page - 1) * pageSize).Take(pageSize);
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    async Task Load()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        all = await db.Prestamos.Include(r => r.Equipo).OrderByDescending(r => r.FechaSalida).ToListAsync();
+    }
+
+    async Task Devolver(int id)
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var x = await db.Prestamos.FindAsync(id);
+        if (x is null) return;
+        x.Estado = "devuelto";
+        x.FechaDevolucion = DateTime.Now;
+        await db.SaveChangesAsync();
+        await Load();
+    }
+
+    async Task Delete(int id)
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var x = await db.Prestamos.FindAsync(id);
+        if (x is null) return;
+        db.Prestamos.Remove(x);
+        await db.SaveChangesAsync();
+        await Load();
+    }
+}

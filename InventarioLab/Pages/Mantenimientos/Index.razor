@@ -1,0 +1,86 @@
+@page "/mantenimientos"
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<AppDbContext> DbFactory
+
+<h1 class="h3">Mantenimientos</h1>
+
+<div class="d-flex gap-2 mb-3">
+    <input class="form-control" placeholder="Buscar..." @bind="search" @bind:event="oninput" />
+    <a class="btn btn-primary" href="mantenimientos/edit/0"><i class="bi bi-plus-lg"></i> Nuevo</a>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Fecha</th>
+                    <th>Equipo</th>
+                    <th>Tipo</th>
+                    <th>Descripción</th>
+                    <th>Técnico</th>
+                    <th>Costo</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in pageItems)
+                {
+                    <tr>
+                        <td>@m.Fecha.ToString("yyyy-MM-dd")</td>
+                        <td>@m.Equipo?.Marca @m.Equipo?.NumeroSerie</td>
+                        <td>@m.Tipo</td>
+                        <td>@m.Descripcion</td>
+                        <td>@m.Tecnico</td>
+                        <td>@m.Costo?.ToString("C")</td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-primary" href="mantenimientos/edit/@m.Id">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            @* Corrección del error CS1503 usando sintaxis asíncrona explícita *@
+                            <button class="btn btn-sm btn-outline-danger" @onclick="@(async () => await Delete(m.Id))">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+                @if (!pageItems.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Sin resultados</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<Pager TotalItems="filtered.Count()" PageSize="pageSize" CurrentPage="page" PageChanged="p => page = p" />
+
+@code {
+    List<Mantenimiento> all = new();
+    string search = "";
+    int page = 1, pageSize = 8;
+
+    IEnumerable<Mantenimiento> filtered => string.IsNullOrWhiteSpace(search) ? all
+        : all.Where(m => (m.Tipo + m.Descripcion + m.Tecnico + (m.Equipo?.NumeroSerie ?? "")).Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    IEnumerable<Mantenimiento> pageItems => filtered.Skip((page - 1) * pageSize).Take(pageSize);
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    async Task Load()
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        all = await db.Mantenimientos.Include(m => m.Equipo).OrderByDescending(m => m.Fecha).ToListAsync();
+    }
+
+    async Task Delete(int id)
+    {
+        using var db = await DbFactory.CreateDbContextAsync();
+        var x = await db.Mantenimientos.FindAsync(id);
+        if (x is null) return;
+        
+        db.Mantenimientos.Remove(x);
+        await db.SaveChangesAsync();
+        await Load();
+    }
+}
